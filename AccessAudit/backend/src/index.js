@@ -86,6 +86,42 @@ app.post('/api/audit', async (req, res) => {
       })
       .filter(Boolean);
 
+    const keyboardIssues = [];
+
+    dom.window.document.querySelectorAll('[onclick]').forEach((el) => {
+      const tag = el.tagName.toLowerCase();
+      const nativeInteractive = ['a', 'button', 'input', 'select', 'textarea', 'summary'].includes(tag);
+      const hasTabindex = el.hasAttribute('tabindex');
+      if (!nativeInteractive && !hasTabindex) {
+        keyboardIssues.push({
+          element: `<${tag}>`,
+          issue: 'Clickable element is not keyboard-focusable (missing tabindex or native <button>)',
+          recommendation: `Use a native <button type="button"> or add tabindex="0", role="button", and onkeydown handler.`
+        });
+      }
+    });
+
+    dom.window.document.querySelectorAll('[tabindex]').forEach((el) => {
+      const val = parseInt(el.getAttribute('tabindex'), 10);
+      if (!Number.isNaN(val) && val > 0) {
+        keyboardIssues.push({
+          element: `<${el.tagName.toLowerCase()} tabindex="${val}">`,
+          issue: 'Positive tabindex disrupts natural keyboard tab order',
+          recommendation: 'Use tabindex="0" or rely on natural DOM order instead of positive tabindex values.'
+        });
+      }
+    });
+
+    dom.window.document.querySelectorAll('a:not([href])').forEach((el) => {
+      if (!el.hasAttribute('tabindex')) {
+        keyboardIssues.push({
+          element: `<a>${(el.textContent || '').trim().slice(0, 30) || '...'}</a>`,
+          issue: 'Anchor element without href is not keyboard-focusable',
+          recommendation: 'Add a valid href attribute or use a <button type="button"> for actions.'
+        });
+      }
+    });
+
     res.json({
       url: parsedUrl.toString(),
       timestamp: new Date().toISOString(),
@@ -96,6 +132,7 @@ app.post('/api/audit', async (req, res) => {
         inapplicable: results.inapplicable.length
       },
       imageIssues,
+      keyboardIssues,
       violations: results.violations.map((v) => ({
         id: v.id,
         impact: v.impact,

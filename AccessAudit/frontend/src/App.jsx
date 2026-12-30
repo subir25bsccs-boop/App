@@ -686,6 +686,40 @@ export default function App() {
                     )}
                   </div>
                 )}
+                {report.keyboardIssues && (
+                  <div style={{ marginTop: '2rem' }}>
+                    <div className="filter-bar">
+                      <h2>Keyboard Accessibility Issues ({report.keyboardIssues.length})</h2>
+                    </div>
+                    {report.keyboardIssues.length === 0 ? (
+                      <div className="violation-card" style={{ textAlign: 'center', color: 'var(--success)' }}>
+                        No keyboard accessibility issues detected.
+                      </div>
+                    ) : (
+                      <div className="violations-list">
+                        {report.keyboardIssues.map((kb, idx) => (
+                          <article key={`${kb.element}-${idx}`} className="violation-card">
+                            <div className="violation-header">
+                              <h3 className="violation-title">{kb.issue}</h3>
+                              <span className="badge moderate">keyboard</span>
+                            </div>
+                            <p className="violation-desc">
+                              Affected element: <code>{kb.element}</code>
+                            </p>
+                            <div className="violation-footer" style={{ display: 'block' }}>
+                              <div style={{ marginBottom: '0.35rem', color: 'var(--text-secondary)' }}>
+                                Recommended correction:
+                              </div>
+                              <div style={{ color: 'var(--accent)', fontSize: '0.88rem' }}>
+                                {kb.recommendation}
+                              </div>
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </section>
             )}
           </div>
