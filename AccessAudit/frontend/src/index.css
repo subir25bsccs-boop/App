@@ -1120,3 +1120,35 @@ body {
   text-overflow: ellipsis;
   max-width: 100%;
 }
+
+/* Light Theme & Compact Density */
+:root[data-theme='light'] {
+  --bg-primary: #f1f5f9;
+  --bg-surface: #ffffff;
+  --bg-card: #f8fafc;
+  --bg-card-hover: #e2e8f0;
+  --border-subtle: #e2e8f0;
+  --border-default: #cbd5e1;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  color-scheme: light;
+}
+
+:root[data-theme='light'] body {
+  background: #f1f5f9;
+}
+
+:root[data-theme='light'] .navbar {
+  background: rgba(255, 255, 255, 0.85);
+}
+
+:root[data-density='compact'] .panel,
+:root[data-density='compact'] .violation-card,
+:root[data-density='compact'] .summary-card {
+  padding: 0.85rem 1rem;
+}
+
+:root[data-density='compact'] .container {
+  padding: 1.5rem 1.25rem 2.5rem;
+}

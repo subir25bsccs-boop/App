@@ -266,14 +266,21 @@ export default function App() {
     }
   });
 
+const DEFAULT_SETTINGS = {
+  wcagLevel: 'WCAG 2.1 AA',
+  saveHistory: true,
+  maxHistory: 10,
+  theme: 'dark',
+  compactMode: false,
+  showCodeFixes: true
+};
+
   const [settings, setSettings] = useState(() => {
     try {
       const saved = localStorage.getItem('accessaudit_settings');
-      return saved
-        ? JSON.parse(saved)
-        : { wcagLevel: 'WCAG 2.1 AA', saveHistory: true, maxHistory: 10 };
+      return saved ? { ...DEFAULT_SETTINGS, ...JSON.parse(saved) } : DEFAULT_SETTINGS;
     } catch {
-      return { wcagLevel: 'WCAG 2.1 AA', saveHistory: true, maxHistory: 10 };
+      return DEFAULT_SETTINGS;
     }
   });
 
@@ -297,6 +304,8 @@ export default function App() {
     } catch {
       // ignore storage errors
     }
+    document.documentElement.setAttribute('data-theme', settings.theme || 'dark');
+    document.documentElement.setAttribute('data-density', settings.compactMode ? 'compact' : 'comfortable');
   }, [settings]);
 
   function navigate(route) {
@@ -1484,10 +1493,49 @@ export default function App() {
         {activeTab === 'settings' && (
           <section className="panel" aria-label="Settings">
             <div className="panel-header">
-              <h2>Audit Settings</h2>
-              <span className="panel-subtitle">Preferences saved locally</span>
+              <div>
+                <h2>Audit &amp; Display Settings</h2>
+                <span className="panel-subtitle">Theme and display preferences saved locally</span>
+              </div>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setSettings(DEFAULT_SETTINGS)}
+              >
+                Reset Defaults
+              </button>
             </div>
             <div className="settings-list">
+              <div className="setting-row">
+                <div>
+                  <strong>Theme Mode</strong>
+                  <p>Switch between dark and light interface themes.</p>
+                </div>
+                <select
+                  className="setting-select"
+                  value={settings.theme}
+                  onChange={(e) => setSettings((s) => ({ ...s, theme: e.target.value }))}
+                  aria-label="Theme Mode"
+                >
+                  <option value="dark">Dark</option>
+                  <option value="light">Light</option>
+                </select>
+              </div>
+
+              <div className="setting-row">
+                <div>
+                  <strong>Compact Display Mode</strong>
+                  <p>Use tighter padding and spacing across cards and tables.</p>
+                </div>
+                <input
+                  type="checkbox"
+                  className="setting-checkbox"
+                  checked={settings.compactMode}
+                  onChange={(e) => setSettings((s) => ({ ...s, compactMode: e.target.checked }))}
+                  aria-label="Compact Display Mode"
+                />
+              </div>
+
               <div className="setting-row">
                 <div>
                   <strong>WCAG Target Standard</strong>
