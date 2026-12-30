@@ -716,9 +716,21 @@ const DEFAULT_SETTINGS = {
             </section>
 
             {error && (
-              <div id="url-error" className="error-box" role="alert">
-                <AlertTriangle size={20} />
-                <span>{error}</span>
+              <div id="url-error" className="error-box" role="alert" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                  <AlertTriangle size={20} />
+                  <span>{error}</span>
+                </div>
+                {url.trim() && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => runAudit()}
+                    disabled={loading}
+                  >
+                    Retry
+                  </button>
+                )}
               </div>
             )}
 
