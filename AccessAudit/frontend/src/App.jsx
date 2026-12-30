@@ -253,6 +253,9 @@ export default function App() {
   const [bgColor, setBgColor] = useState('#0f172a');
   const [historyQuery, setHistoryQuery] = useState('');
   const [reportSeverityFilter, setReportSeverityFilter] = useState('all');
+  const [issueSearch, setIssueSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [wcagFilter, setWcagFilter] = useState('all');
 
   const [recentScans, setRecentScans] = useState(() => {
     try {
@@ -455,7 +458,30 @@ export default function App() {
   const maxSeverity = Math.max(1, ...Object.values(severityCounts));
 
   const filteredViolations = report
-    ? report.violations.filter((v) => impactFilter === 'all' || v.impact === impactFilter)
+    ? report.violations.filter((v) => {
+        const matchesSeverity = impactFilter === 'all' || v.impact === impactFilter;
+        const q = issueSearch.trim().toLowerCase();
+        const matchesSearch =
+          !q ||
+          v.help.toLowerCase().includes(q) ||
+          v.description.toLowerCase().includes(q) ||
+          v.id.toLowerCase().includes(q);
+
+        let matchesCategory = true;
+        if (categoryFilter === 'perceivable') matchesCategory = /contrast|image|alt|media/i.test(v.id);
+        else if (categoryFilter === 'operable') matchesCategory = /tabindex|focus|link|bypass|heading/i.test(v.id);
+        else if (categoryFilter === 'understandable') matchesCategory = /label|lang|form/i.test(v.id);
+        else if (categoryFilter === 'robust') matchesCategory = /aria|role|landmark|region|html/i.test(v.id);
+
+        let matchesWcag = true;
+        if (wcagFilter === '1.1.1') matchesWcag = /image|alt/i.test(v.id);
+        else if (wcagFilter === '1.4.3') matchesWcag = /contrast/i.test(v.id);
+        else if (wcagFilter === '2.1.1') matchesWcag = /tabindex|focus|keyboard/i.test(v.id);
+        else if (wcagFilter === '3.3.2') matchesWcag = /label|form/i.test(v.id);
+        else if (wcagFilter === '4.1.2') matchesWcag = /aria|role|name/i.test(v.id);
+
+        return matchesSeverity && matchesSearch && matchesCategory && matchesWcag;
+      })
     : [];
 
   const navItems = [
@@ -766,6 +792,50 @@ export default function App() {
                       );
                     })}
                   </div>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
+                  <input
+                    type="text"
+                    placeholder="Search issues by keyword or rule ID..."
+                    value={issueSearch}
+                    onChange={(e) => setIssueSearch(e.target.value)}
+                    aria-label="Search accessibility issues"
+                    style={{
+                      flex: '1 1 220px',
+                      padding: '0.55rem 0.85rem',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid var(--border-default)',
+                      background: 'var(--bg-surface)',
+                      color: 'var(--text-primary)',
+                      fontSize: '0.88rem'
+                    }}
+                  />
+                  <select
+                    className="setting-select"
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value)}
+                    aria-label="Filter by WCAG category"
+                  >
+                    <option value="all">All Categories</option>
+                    <option value="perceivable">Perceivable</option>
+                    <option value="operable">Operable</option>
+                    <option value="understandable">Understandable</option>
+                    <option value="robust">Robust</option>
+                  </select>
+                  <select
+                    className="setting-select"
+                    value={wcagFilter}
+                    onChange={(e) => setWcagFilter(e.target.value)}
+                    aria-label="Filter by WCAG criteria"
+                  >
+                    <option value="all">All WCAG Criteria</option>
+                    <option value="1.1.1">1.1.1 Non-text Content</option>
+                    <option value="1.4.3">1.4.3 Contrast (Minimum)</option>
+                    <option value="2.1.1">2.1.1 Keyboard</option>
+                    <option value="3.3.2">3.3.2 Labels or Instructions</option>
+                    <option value="4.1.2">4.1.2 Name, Role, Value</option>
+                  </select>
                 </div>
 
                 {filteredViolations.length === 0 ? (
