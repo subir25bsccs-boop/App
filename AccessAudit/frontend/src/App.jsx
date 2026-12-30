@@ -720,6 +720,40 @@ export default function App() {
                     )}
                   </div>
                 )}
+                {report.formIssues && (
+                  <div style={{ marginTop: '2rem' }}>
+                    <div className="filter-bar">
+                      <h2>Form Label Issues ({report.formIssues.length})</h2>
+                    </div>
+                    {report.formIssues.length === 0 ? (
+                      <div className="violation-card" style={{ textAlign: 'center', color: 'var(--success)' }}>
+                        All detected form fields have accessible labels.
+                      </div>
+                    ) : (
+                      <div className="violations-list">
+                        {report.formIssues.map((f, idx) => (
+                          <article key={`${f.field}-${idx}`} className="violation-card">
+                            <div className="violation-header">
+                              <h3 className="violation-title">{f.issue}</h3>
+                              <span className="badge serious">form label</span>
+                            </div>
+                            <p className="violation-desc">
+                              Affected field: <code>{f.field}</code>
+                            </p>
+                            <div className="violation-footer" style={{ display: 'block' }}>
+                              <div style={{ marginBottom: '0.35rem', color: 'var(--text-secondary)' }}>
+                                Corrected HTML example:
+                              </div>
+                              <pre style={{ margin: 0, padding: '0.5rem 0.75rem', background: 'var(--bg-card)', borderRadius: '0.375rem', overflowX: 'auto', color: 'var(--accent)', fontSize: '0.84rem' }}>
+                                <code>{f.recommendation}</code>
+                              </pre>
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </section>
             )}
           </div>

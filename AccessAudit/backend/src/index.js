@@ -122,6 +122,32 @@ app.post('/api/audit', async (req, res) => {
       }
     });
 
+    const formIssues = [];
+
+    dom.window.document.querySelectorAll('input, select, textarea').forEach((el) => {
+      const tag = el.tagName.toLowerCase();
+      const type = (el.getAttribute('type') || '').toLowerCase();
+      if (tag === 'input' && ['hidden', 'submit', 'button', 'reset', 'image'].includes(type)) {
+        return;
+      }
+
+      const id = el.getAttribute('id');
+      const hasForLabel = id ? Boolean(dom.window.document.querySelector(`label[for="${id}"]`)) : false;
+      const hasWrappingLabel = Boolean(el.closest('label'));
+      const hasAriaLabel = Boolean((el.getAttribute('aria-label') || '').trim());
+      const hasAriaLabelledBy = Boolean((el.getAttribute('aria-labelledby') || '').trim());
+
+      if (!hasForLabel && !hasWrappingLabel && !hasAriaLabel && !hasAriaLabelledBy) {
+        const nameOrId = id || el.getAttribute('name') || 'field-id';
+        const typeAttr = tag === 'input' && type ? ` type="${type}"` : '';
+        formIssues.push({
+          field: `<${tag}${typeAttr}${id ? ` id="${id}"` : ''}${el.getAttribute('name') ? ` name="${el.getAttribute('name')}"` : ''}>`,
+          issue: 'Form field is missing an accessible label (<label>, aria-label, or aria-labelledby)',
+          recommendation: `<label for="${nameOrId}">Descriptive Label</label>\n<${tag}${typeAttr} id="${nameOrId}" />`
+        });
+      }
+    });
+
     res.json({
       url: parsedUrl.toString(),
       timestamp: new Date().toISOString(),
@@ -133,6 +159,7 @@ app.post('/api/audit', async (req, res) => {
       },
       imageIssues,
       keyboardIssues,
+      formIssues,
       violations: results.violations.map((v) => ({
         id: v.id,
         impact: v.impact,
