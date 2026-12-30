@@ -11,14 +11,23 @@ import {
   LayoutDashboard,
   ScanSearch,
   History,
+  FileBarChart2,
+  Settings,
   TrendingUp,
   Clock,
   ArrowRight,
-  Trash2
+  Trash2,
+  Download
 } from 'lucide-react';
 
 const SAMPLE_URLS = ['https://example.com', 'https://wikipedia.org', 'https://github.com'];
 const IMPACT_FILTERS = ['all', 'critical', 'serious', 'moderate', 'minor'];
+const VALID_ROUTES = ['dashboard', 'scanner', 'history', 'reports', 'settings'];
+
+function getRouteFromHash() {
+  const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+  return VALID_ROUTES.includes(hash) ? hash : 'dashboard';
+}
 
 const INITIAL_SCANS = [
   {
@@ -79,12 +88,13 @@ function computeScore(summary) {
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const [activeTab, setActiveTab] = useState(getRouteFromHash);
   const [url, setUrl] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [report, setReport] = useState(null);
   const [impactFilter, setImpactFilter] = useState('all');
+
   const [recentScans, setRecentScans] = useState(() => {
     try {
       const saved = localStorage.getItem('accessaudit_scans');
@@ -94,6 +104,23 @@ export default function App() {
     }
   });
 
+  const [settings, setSettings] = useState(() => {
+    try {
+      const saved = localStorage.getItem('accessaudit_settings');
+      return saved
+        ? JSON.parse(saved)
+        : { wcagLevel: 'WCAG 2.1 AA', saveHistory: true, maxHistory: 10 };
+    } catch {
+      return { wcagLevel: 'WCAG 2.1 AA', saveHistory: true, maxHistory: 10 };
+    }
+  });
+
+  useEffect(() => {
+    const onHashChange = () => setActiveTab(getRouteFromHash());
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
   useEffect(() => {
     try {
       localStorage.setItem('accessaudit_scans', JSON.stringify(recentScans));
@@ -101,6 +128,20 @@ export default function App() {
       // ignore storage errors
     }
   }, [recentScans]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('accessaudit_settings', JSON.stringify(settings));
+    } catch {
+      // ignore storage errors
+    }
+  }, [settings]);
+
+  function navigate(route) {
+    if (!VALID_ROUTES.includes(route)) return;
+    window.location.hash = `#/${route}`;
+    setActiveTab(route);
+  }
 
   async function runAudit(targetUrl) {
     const cleanUrl = (targetUrl ?? url).trim();
@@ -130,8 +171,10 @@ export default function App() {
       };
 
       setReport(scanRecord);
-      setRecentScans((prev) => [scanRecord, ...prev].slice(0, 10));
-      setActiveTab('scanner');
+      if (settings.saveHistory) {
+        setRecentScans((prev) => [scanRecord, ...prev].slice(0, settings.maxHistory));
+      }
+      navigate('scanner');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -149,14 +192,19 @@ export default function App() {
     setUrl(scan.url);
     setError('');
     setImpactFilter('all');
-    setActiveTab('scanner');
+    navigate('scanner');
   }
 
-  function clearHistory() {
-    setRecentScans([]);
+  function downloadJsonReport(scan) {
+    const blob = new Blob([JSON.stringify(scan, null, 2)], { type: 'application/json' });
+    const downloadUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = downloadUrl;
+    a.download = `accessaudit-${new Date(scan.timestamp).toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(downloadUrl);
   }
 
-  // Aggregate statistics across recent scans
   const totalScans = recentScans.length;
   const avgScore = totalScans > 0
     ? Math.round(recentScans.reduce((acc, s) => acc + s.score, 0) / totalScans)
@@ -180,11 +228,19 @@ export default function App() {
     ? report.violations.filter((v) => impactFilter === 'all' || v.impact === impactFilter)
     : [];
 
+  const navItems = [
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'scanner', label: 'Scanner', icon: ScanSearch },
+    { id: 'history', label: 'History', icon: History },
+    { id: 'reports', label: 'Reports', icon: FileBarChart2 },
+    { id: 'settings', label: 'Settings', icon: Settings }
+  ];
+
   return (
     <div className="app-shell">
       <nav className="navbar">
         <div className="navbar-inner">
-          <div className="brand" onClick={() => setActiveTab('dashboard')} style={{ cursor: 'pointer' }}>
+          <div className="brand" onClick={() => navigate('dashboard')} style={{ cursor: 'pointer' }}>
             <span className="brand-icon">
               <ShieldCheck size={20} />
             </span>
@@ -192,46 +248,28 @@ export default function App() {
           </div>
 
           <div className="nav-links" role="tablist" aria-label="Main navigation">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'dashboard'}
-              className={`nav-link ${activeTab === 'dashboard' ? 'active' : ''}`}
-              onClick={() => setActiveTab('dashboard')}
-            >
-              <LayoutDashboard size={16} />
-              <span>Dashboard</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'scanner'}
-              className={`nav-link ${activeTab === 'scanner' ? 'active' : ''}`}
-              onClick={() => setActiveTab('scanner')}
-            >
-              <ScanSearch size={16} />
-              <span>Scanner</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'history'}
-              className={`nav-link ${activeTab === 'history' ? 'active' : ''}`}
-              onClick={() => setActiveTab('history')}
-            >
-              <History size={16} />
-              <span>History</span>
-            </button>
+            {navItems.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === id}
+                className={`nav-link ${activeTab === id ? 'active' : ''}`}
+                onClick={() => navigate(id)}
+              >
+                <Icon size={16} />
+                <span>{label}</span>
+              </button>
+            ))}
           </div>
 
-          <span className="nav-badge">WCAG 2.1</span>
+          <span className="nav-badge">{settings.wcagLevel}</span>
         </div>
       </nav>
 
       <main className="container">
         {activeTab === 'dashboard' && (
           <div className="dashboard-view">
-            {/* Welcome Section */}
             <section className="welcome-banner">
               <div>
                 <h1>Welcome to AccessAudit</h1>
@@ -243,14 +281,13 @@ export default function App() {
               <button
                 type="button"
                 className="btn-primary"
-                onClick={() => setActiveTab('scanner')}
+                onClick={() => navigate('scanner')}
               >
                 <ScanSearch size={18} />
                 <span>New Scan</span>
               </button>
             </section>
 
-            {/* Score Cards */}
             <section className="summary-grid" aria-label="Accessibility Score Cards">
               <div className="summary-card">
                 <div className="summary-icon info">
@@ -290,7 +327,6 @@ export default function App() {
               </div>
             </section>
 
-            {/* Dashboard Two-Column Grid: Recent Scans & Accessibility Statistics */}
             <div className="dashboard-grid">
               <section className="panel" aria-label="Recent Scans">
                 <div className="panel-header">
@@ -298,7 +334,7 @@ export default function App() {
                   <button
                     type="button"
                     className="text-btn"
-                    onClick={() => setActiveTab('history')}
+                    onClick={() => navigate('history')}
                   >
                     View all
                   </button>
@@ -521,7 +557,7 @@ export default function App() {
             <div className="panel-header">
               <h2>Scan History ({recentScans.length})</h2>
               {recentScans.length > 0 && (
-                <button type="button" className="text-btn danger" onClick={clearHistory}>
+                <button type="button" className="text-btn danger" onClick={() => setRecentScans([])}>
                   <Trash2 size={14} />
                   <span>Clear</span>
                 </button>
@@ -558,6 +594,110 @@ export default function App() {
                 ))}
               </div>
             )}
+          </section>
+        )}
+
+        {activeTab === 'reports' && (
+          <section className="panel" aria-label="Accessibility Reports">
+            <div className="panel-header">
+              <h2>Exportable Reports</h2>
+              <span className="panel-subtitle">Download JSON audit summaries</span>
+            </div>
+            {recentScans.length === 0 ? (
+              <p className="empty-text">Run a scan first to generate downloadable reports.</p>
+            ) : (
+              <div className="recent-list">
+                {recentScans.map((scan) => (
+                  <div key={scan.id} className="report-row">
+                    <div className="recent-item-main">
+                      <FileBarChart2 size={18} className="muted-icon" />
+                      <div className="recent-item-text">
+                        <strong>{scan.url}</strong>
+                        <span>
+                          Score: {scan.score}% · {scan.summary.violations} violations ·{' '}
+                          {new Date(scan.timestamp).toLocaleDateString()}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="report-actions">
+                      <button
+                        type="button"
+                        className="sample-chip"
+                        onClick={() => openScanReport(scan)}
+                      >
+                        View
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={() => downloadJsonReport(scan)}
+                      >
+                        <Download size={14} />
+                        <span>JSON</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {activeTab === 'settings' && (
+          <section className="panel" aria-label="Settings">
+            <div className="panel-header">
+              <h2>Audit Settings</h2>
+              <span className="panel-subtitle">Preferences saved locally</span>
+            </div>
+            <div className="settings-list">
+              <div className="setting-row">
+                <div>
+                  <strong>WCAG Target Standard</strong>
+                  <p>Display badge and target compliance level for audits.</p>
+                </div>
+                <select
+                  className="setting-select"
+                  value={settings.wcagLevel}
+                  onChange={(e) => setSettings((s) => ({ ...s, wcagLevel: e.target.value }))}
+                  aria-label="WCAG Target Standard"
+                >
+                  <option value="WCAG 2.1 AA">WCAG 2.1 AA</option>
+                  <option value="WCAG 2.2 AA">WCAG 2.2 AA</option>
+                  <option value="WCAG 2.1 AAA">WCAG 2.1 AAA</option>
+                </select>
+              </div>
+
+              <div className="setting-row">
+                <div>
+                  <strong>Save Scan History</strong>
+                  <p>Automatically store completed scans in browser localStorage.</p>
+                </div>
+                <input
+                  type="checkbox"
+                  className="setting-checkbox"
+                  checked={settings.saveHistory}
+                  onChange={(e) => setSettings((s) => ({ ...s, saveHistory: e.target.checked }))}
+                  aria-label="Save Scan History"
+                />
+              </div>
+
+              <div className="setting-row">
+                <div>
+                  <strong>Max Stored Scans</strong>
+                  <p>Maximum number of recent scans to retain.</p>
+                </div>
+                <select
+                  className="setting-select"
+                  value={settings.maxHistory}
+                  onChange={(e) => setSettings((s) => ({ ...s, maxHistory: Number(e.target.value) }))}
+                  aria-label="Max Stored Scans"
+                >
+                  <option value={5}>5 scans</option>
+                  <option value={10}>10 scans</option>
+                  <option value={25}>25 scans</option>
+                </select>
+              </div>
+            </div>
           </section>
         )}
       </main>
