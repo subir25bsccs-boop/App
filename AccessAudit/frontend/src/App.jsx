@@ -111,6 +111,56 @@ const WCAG_PRINCIPLES = [
   }
 ];
 
+function getCodeFixSuggestion(violation) {
+  const id = violation.id || '';
+  if (/contrast/i.test(id)) {
+    return {
+      label: 'Recommended CSS Fix',
+      code: `/* Ensure at least 4.5:1 contrast for normal text */\n.text-element {\n  color: #f8fafc;\n  background-color: #0f172a;\n}`
+    };
+  }
+  if (/image-alt|img/i.test(id)) {
+    return {
+      label: 'Recommended HTML Fix',
+      code: `<img src="image.png" alt="Concise description of the image" />`
+    };
+  }
+  if (/label/i.test(id)) {
+    return {
+      label: 'Recommended HTML Fix',
+      code: `<label for="input-id">Field Label</label>\n<input id="input-id" type="text" />`
+    };
+  }
+  if (/landmark|main|region/i.test(id)) {
+    return {
+      label: 'Recommended HTML Fix',
+      code: `<main>\n  <!-- Primary page content -->\n</main>`
+    };
+  }
+  if (/html-has-lang/i.test(id)) {
+    return {
+      label: 'Recommended HTML Fix',
+      code: `<html lang="en">`
+    };
+  }
+  if (/document-title/i.test(id)) {
+    return {
+      label: 'Recommended HTML Fix',
+      code: `<head>\n  <title>Descriptive Page Title</title>\n</head>`
+    };
+  }
+  if (/link-name|button-name/i.test(id)) {
+    return {
+      label: 'Recommended HTML Fix',
+      code: `<button type="button" aria-label="Descriptive action">Action</button>`
+    };
+  }
+  return {
+    label: 'Recommended HTML / ARIA Fix',
+    code: `<!-- Use semantic HTML and valid ARIA attributes for: ${id} -->`
+  };
+}
+
 function computeScore(summary, extraIssues = 0) {
   const failed = summary.violations + extraIssues;
   const total = summary.passes + failed;
@@ -666,6 +716,7 @@ export default function App() {
                   <div className="violations-list">
                     {filteredViolations.map((v) => {
                       const isHighPriority = v.impact === 'critical' || v.impact === 'serious';
+                      const fix = getCodeFixSuggestion(v);
                       return (
                         <article
                           key={v.id}
@@ -686,6 +737,19 @@ export default function App() {
                             </span>
                           </div>
                           <p className="violation-desc">{v.description}</p>
+                          {v.targets && v.targets.length > 0 && (
+                            <p className="violation-desc" style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                              Original target(s): <code>{v.targets.join(', ')}</code>
+                            </p>
+                          )}
+                          <div style={{ marginBottom: '0.85rem' }}>
+                            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '0.3rem' }}>
+                              {fix.label}:
+                            </div>
+                            <pre style={{ margin: 0, padding: '0.55rem 0.75rem', background: 'var(--bg-card)', borderRadius: '0.375rem', overflowX: 'auto', color: 'var(--accent)', fontSize: '0.82rem' }}>
+                              <code>{fix.code}</code>
+                            </pre>
+                          </div>
                           <div className="violation-footer">
                             <span>Affected elements: <strong>{v.nodes}</strong></span>
                             <a
