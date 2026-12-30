@@ -250,6 +250,7 @@ export default function App() {
   const [impactFilter, setImpactFilter] = useState('all');
   const [fgColor, setFgColor] = useState('#f8fafc');
   const [bgColor, setBgColor] = useState('#0f172a');
+  const [historyQuery, setHistoryQuery] = useState('');
 
   const [recentScans, setRecentScans] = useState(() => {
     try {
@@ -1038,50 +1039,86 @@ export default function App() {
           );
         })()}
 
-        {activeTab === 'history' && (
-          <section className="panel" aria-label="Scan History">
-            <div className="panel-header">
-              <h2>Scan History ({recentScans.length})</h2>
+        {activeTab === 'history' && (() => {
+          const filteredHistory = recentScans.filter((s) =>
+            s.url.toLowerCase().includes(historyQuery.trim().toLowerCase())
+          );
+          return (
+            <section className="panel" aria-label="Scan History">
+              <div className="panel-header">
+                <h2>Scan History ({filteredHistory.length})</h2>
+                {recentScans.length > 0 && (
+                  <button type="button" className="text-btn danger" onClick={() => setRecentScans([])}>
+                    <Trash2 size={14} />
+                    <span>Clear All</span>
+                  </button>
+                )}
+              </div>
               {recentScans.length > 0 && (
-                <button type="button" className="text-btn danger" onClick={() => setRecentScans([])}>
-                  <Trash2 size={14} />
-                  <span>Clear</span>
-                </button>
+                <div style={{ marginBottom: '1rem' }}>
+                  <input
+                    type="text"
+                    placeholder="Filter history by website URL..."
+                    value={historyQuery}
+                    onChange={(e) => setHistoryQuery(e.target.value)}
+                    aria-label="Filter scan history"
+                    style={{
+                      width: '100%',
+                      padding: '0.65rem 0.9rem',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid var(--border-default)',
+                      background: 'var(--bg-card)',
+                      color: 'var(--text-primary)',
+                      fontSize: '0.9rem'
+                    }}
+                  />
+                </div>
               )}
-            </div>
-            {recentScans.length === 0 ? (
-              <p className="empty-text">No scan history available.</p>
-            ) : (
-              <div className="recent-list">
-                {recentScans.map((scan) => (
-                  <button
-                    key={scan.id}
-                    type="button"
-                    className="recent-item"
-                    onClick={() => openScanReport(scan)}
-                  >
-                    <div className="recent-item-main">
-                      <Globe size={16} className="muted-icon" />
-                      <div className="recent-item-text">
-                        <strong>{scan.url}</strong>
-                        <span>
-                          {scan.summary.violations} violations · {scan.summary.passes} passes ·{' '}
-                          {new Date(scan.timestamp).toLocaleString()}
+              {filteredHistory.length === 0 ? (
+                <p className="empty-text">No matching scan history available.</p>
+              ) : (
+                <div className="recent-list">
+                  {filteredHistory.map((scan) => (
+                    <div key={scan.id} className="report-row">
+                      <div className="recent-item-main">
+                        <Globe size={16} className="muted-icon" />
+                        <div className="recent-item-text">
+                          <strong>{scan.url}</strong>
+                          <span>
+                            {scan.summary.violations} violations · {scan.summary.passes} passes ·{' '}
+                            {new Date(scan.timestamp).toLocaleString()}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="report-actions">
+                        <span className={`score-pill ${scan.score >= 90 ? 'good' : scan.score >= 70 ? 'warn' : 'bad'}`}>
+                          {scan.score}%
                         </span>
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          onClick={() => openScanReport(scan)}
+                        >
+                          Scanner
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          onClick={() => {
+                            setReport(scan);
+                            navigate('reports');
+                          }}
+                        >
+                          Report
+                        </button>
                       </div>
                     </div>
-                    <div className="recent-item-meta">
-                      <span className={`score-pill ${scan.score >= 90 ? 'good' : scan.score >= 70 ? 'warn' : 'bad'}`}>
-                        {scan.score}%
-                      </span>
-                      <ArrowRight size={15} className="muted-icon" />
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
+                  ))}
+                </div>
+              )}
+            </section>
+          );
+        })()}
 
         {activeTab === 'reports' && (() => {
           const activeReport = report || recentScans[0] || null;
