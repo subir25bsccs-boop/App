@@ -592,6 +592,41 @@ export default function App() {
                     ))}
                   </div>
                 )}
+
+                {report.imageIssues && (
+                  <div style={{ marginTop: '2rem' }}>
+                    <div className="filter-bar">
+                      <h2>Image Alt Attribute Issues ({report.imageIssues.length})</h2>
+                    </div>
+                    {report.imageIssues.length === 0 ? (
+                      <div className="violation-card" style={{ textAlign: 'center', color: 'var(--success)' }}>
+                        All detected images have descriptive alt attributes.
+                      </div>
+                    ) : (
+                      <div className="violations-list">
+                        {report.imageIssues.map((img, idx) => (
+                          <article key={`${img.src}-${idx}`} className="violation-card">
+                            <div className="violation-header">
+                              <h3 className="violation-title">{img.issue}</h3>
+                              <span className="badge serious">img alt</span>
+                            </div>
+                            <p className="violation-desc">
+                              Affected image: <code>{img.src}</code>
+                            </p>
+                            <div className="violation-footer" style={{ display: 'block' }}>
+                              <div style={{ marginBottom: '0.35rem', color: 'var(--text-secondary)' }}>
+                                Recommended HTML correction:
+                              </div>
+                              <code style={{ display: 'block', padding: '0.5rem 0.75rem', background: 'var(--bg-card)', borderRadius: '0.375rem', overflowX: 'auto', color: 'var(--accent)' }}>
+                                {img.recommendation}
+                              </code>
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </section>
             )}
           </div>

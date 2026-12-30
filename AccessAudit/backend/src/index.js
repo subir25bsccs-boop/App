@@ -65,6 +65,27 @@ app.post('/api/audit', async (req, res) => {
 
     const results = await dom.window.axe.run(dom.window.document);
 
+    const imageIssues = Array.from(dom.window.document.querySelectorAll('img'))
+      .map((img) => {
+        const hasAlt = img.hasAttribute('alt');
+        const altValue = img.getAttribute('alt');
+        const isEmptyAlt = hasAlt && altValue.trim() === '';
+        if (hasAlt && !isEmptyAlt) return null;
+
+        const src = img.getAttribute('src') || '(no src attribute)';
+        const issue = !hasAlt
+          ? 'Missing alt attribute'
+          : 'Empty alt attribute (only valid if image is purely decorative)';
+        const recommendation = `<img src="${src}" alt="Descriptive text explaining the image" />`;
+
+        return {
+          src,
+          issue,
+          recommendation
+        };
+      })
+      .filter(Boolean);
+
     res.json({
       url: parsedUrl.toString(),
       timestamp: new Date().toISOString(),
@@ -74,6 +95,7 @@ app.post('/api/audit', async (req, res) => {
         incomplete: results.incomplete.length,
         inapplicable: results.inapplicable.length
       },
+      imageIssues,
       violations: results.violations.map((v) => ({
         id: v.id,
         impact: v.impact,
