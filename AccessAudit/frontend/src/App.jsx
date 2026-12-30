@@ -111,8 +111,9 @@ const WCAG_PRINCIPLES = [
   }
 ];
 
-function computeScore(summary) {
-  const total = summary.passes + summary.violations;
+function computeScore(summary, extraIssues = 0) {
+  const failed = summary.violations + extraIssues;
+  const total = summary.passes + failed;
   return total > 0 ? Math.round((summary.passes / total) * 100) : 100;
 }
 
@@ -273,10 +274,15 @@ export default function App() {
         throw new Error(data.error || 'Audit failed');
       }
 
-      const score = computeScore(data.summary);
+      const extraIssues =
+        (data.imageIssues?.length || 0) +
+        (data.keyboardIssues?.length || 0) +
+        (data.formIssues?.length || 0);
+      const score = computeScore(data.summary, extraIssues);
       const scanRecord = {
         id: `scan-${Date.now()}`,
         ...data,
+        failedChecks: data.summary.violations + extraIssues,
         score
       };
 
@@ -599,7 +605,7 @@ export default function App() {
                     </div>
                     <div className="summary-info">
                       <div className="count">{report.score}%</div>
-                      <div className="label">Pass Rate</div>
+                      <div className="label">Overall Score</div>
                     </div>
                   </div>
                   <div className="summary-card">
@@ -607,8 +613,8 @@ export default function App() {
                       <AlertTriangle size={22} />
                     </div>
                     <div className="summary-info">
-                      <div className="count">{report.summary.violations}</div>
-                      <div className="label">Violations</div>
+                      <div className="count">{report.failedChecks ?? report.summary.violations}</div>
+                      <div className="label">Failed Checks</div>
                     </div>
                   </div>
                   <div className="summary-card">
@@ -617,7 +623,7 @@ export default function App() {
                     </div>
                     <div className="summary-info">
                       <div className="count">{report.summary.passes}</div>
-                      <div className="label">Passes</div>
+                      <div className="label">Passed Checks</div>
                     </div>
                   </div>
                   <div className="summary-card">
@@ -626,7 +632,7 @@ export default function App() {
                     </div>
                     <div className="summary-info">
                       <div className="count">{report.summary.incomplete}</div>
-                      <div className="label">Incomplete</div>
+                      <div className="label">Manual Review</div>
                     </div>
                   </div>
                 </div>
@@ -816,6 +822,18 @@ export default function App() {
                         </article>
                       );
                     })}
+                  </div>
+                </div>
+                <div style={{ marginTop: '2rem' }}>
+                  <div className="filter-bar">
+                    <h2>Manual Review Required ({report.summary.incomplete})</h2>
+                  </div>
+                  <div className="panel" style={{ borderLeft: '4px solid var(--warning)' }}>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem' }}>
+                      {report.summary.incomplete === 0
+                        ? 'No items require manual review for this scan.'
+                        : `${report.summary.incomplete} check(s) could not be conclusively determined by automated rules (for example, text contrast over background images or complex custom widgets) and require manual human verification.`}
+                    </p>
                   </div>
                 </div>
               </section>
