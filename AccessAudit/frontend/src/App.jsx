@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { jsPDF } from 'jspdf';
 import {
   ShieldCheck,
   Globe,
@@ -374,6 +375,63 @@ export default function App() {
     a.download = `accessaudit-${new Date(scan.timestamp).toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(downloadUrl);
+  }
+
+  function downloadPdfReport(scan) {
+    const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+    const margin = 44;
+    const maxWidth = 507;
+    let y = 50;
+
+    const addLine = (text, size = 10, bold = false, color = [30, 41, 59]) => {
+      doc.setFont('helvetica', bold ? 'bold' : 'normal');
+      doc.setFontSize(size);
+      doc.setTextColor(...color);
+      const lines = doc.splitTextToSize(String(text), maxWidth);
+      lines.forEach((line) => {
+        if (y > 770) {
+          doc.addPage();
+          y = 50;
+        }
+        doc.text(line, margin, y);
+        y += size * 1.4;
+      });
+    };
+
+    // Header
+    addLine('AccessAudit — Web Accessibility Report', 18, true, [2, 132, 199]);
+    y += 4;
+    addLine(`Website: ${scan.url}`, 11, true);
+    addLine(`Scan Date: ${new Date(scan.timestamp).toLocaleString()}`, 10, false, [100, 116, 139]);
+    addLine(`WCAG Target: ${settings.wcagLevel}`, 10, false, [100, 116, 139]);
+    y += 10;
+
+    // Score Summary
+    addLine('Summary', 13, true, [15, 23, 42]);
+    addLine(
+      `Overall Score: ${scan.score}%   |   Passed Checks: ${scan.summary.passes}   |   Violations: ${scan.summary.violations}   |   Manual Review: ${scan.summary.incomplete}`,
+      10
+    );
+    y += 12;
+
+    // Detected Issues
+    addLine(`Detected Issues (${scan.violations.length})`, 13, true, [15, 23, 42]);
+    y += 4;
+
+    if (scan.violations.length === 0) {
+      addLine('No automated accessibility violations detected.', 10, false, [16, 185, 129]);
+    } else {
+      scan.violations.forEach((v, idx) => {
+        const fix = getCodeFixSuggestion(v);
+        addLine(`${idx + 1}. ${v.help} [${(v.impact || 'minor').toUpperCase()}]`, 11, true);
+        addLine(`Description: ${v.description}`, 9.5, false, [71, 85, 105]);
+        addLine(`Affected Elements: ${v.nodes}   |   Reference: ${v.helpUrl}`, 9, false, [100, 116, 139]);
+        addLine(`${fix.label}: ${fix.code.replace(/\n/g, ' ')}`, 9, false, [2, 132, 199]);
+        y += 8;
+      });
+    }
+
+    doc.save(`AccessAudit-Report-${new Date(scan.timestamp).toISOString().slice(0, 10)}.pdf`);
   }
 
   const totalScans = recentScans.length;
@@ -1154,14 +1212,25 @@ export default function App() {
                     <span className="panel-subtitle">Scores, charts, WCAG references &amp; remediation table</span>
                   </div>
                   {activeReport && (
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      onClick={() => downloadJsonReport(activeReport)}
-                    >
-                      <Download size={14} />
-                      <span>Download JSON</span>
-                    </button>
+                    <div className="report-actions">
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        onClick={() => downloadPdfReport(activeReport)}
+                        style={{ padding: '0.45rem 0.9rem', fontSize: '0.85rem' }}
+                      >
+                        <Download size={14} />
+                        <span>Download PDF</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={() => downloadJsonReport(activeReport)}
+                      >
+                        <Download size={14} />
+                        <span>JSON</span>
+                      </button>
+                    </div>
                   )}
                 </div>
 
