@@ -1083,51 +1083,177 @@ export default function App() {
           </section>
         )}
 
-        {activeTab === 'reports' && (
-          <section className="panel" aria-label="Accessibility Reports">
-            <div className="panel-header">
-              <h2>Exportable Reports</h2>
-              <span className="panel-subtitle">Download JSON audit summaries</span>
-            </div>
-            {recentScans.length === 0 ? (
-              <p className="empty-text">Run a scan first to generate downloadable reports.</p>
-            ) : (
-              <div className="recent-list">
-                {recentScans.map((scan) => (
-                  <div key={scan.id} className="report-row">
-                    <div className="recent-item-main">
-                      <FileBarChart2 size={18} className="muted-icon" />
-                      <div className="recent-item-text">
-                        <strong>{scan.url}</strong>
-                        <span>
-                          Score: {scan.score}% · {scan.summary.violations} violations ·{' '}
-                          {new Date(scan.timestamp).toLocaleDateString()}
-                        </span>
+        {activeTab === 'reports' && (() => {
+          const activeReport = report || recentScans[0] || null;
+          const sevCounts = activeReport
+            ? activeReport.violations.reduce(
+                (acc, v) => {
+                  const k = v.impact || 'minor';
+                  if (acc[k] !== undefined) acc[k] += 1;
+                  return acc;
+                },
+                { critical: 0, serious: 0, moderate: 0, minor: 0 }
+              )
+            : { critical: 0, serious: 0, moderate: 0, minor: 0 };
+          const maxSev = Math.max(1, ...Object.values(sevCounts));
+          const ringColor = activeReport
+            ? activeReport.score >= 90
+              ? 'var(--success)'
+              : activeReport.score >= 70
+                ? 'var(--warning)'
+                : 'var(--danger)'
+            : 'var(--accent)';
+          const circumference = 2 * Math.PI * 42;
+          const dashOffset = activeReport
+            ? circumference - (activeReport.score / 100) * circumference
+            : circumference;
+
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+              <section className="panel" aria-label="Detailed Accessibility Results">
+                <div className="panel-header">
+                  <div>
+                    <h2>Detailed Accessibility Results</h2>
+                    <span className="panel-subtitle">Scores, charts, WCAG references &amp; remediation table</span>
+                  </div>
+                  {activeReport && (
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => downloadJsonReport(activeReport)}
+                    >
+                      <Download size={14} />
+                      <span>Download JSON</span>
+                    </button>
+                  )}
+                </div>
+
+                {!activeReport ? (
+                  <p className="empty-text">Run a scan first to view detailed accessibility results.</p>
+                ) : (
+                  <>
+                    <div className="report-selector">
+                      <label htmlFor="report-select">Selected Scan:</label>
+                      <select
+                        id="report-select"
+                        className="setting-select"
+                        value={activeReport.id}
+                        onChange={(e) => {
+                          const found = recentScans.find((s) => s.id === e.target.value);
+                          if (found) setReport(found);
+                        }}
+                      >
+                        {recentScans.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.url} ({s.score}% — {new Date(s.timestamp).toLocaleDateString()})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="results-overview-grid">
+                      <div className="score-ring-card">
+                        <svg width="110" height="110" viewBox="0 0 100 100" aria-label={`Score ${activeReport.score}%`}>
+                          <circle cx="50" cy="50" r="42" fill="none" stroke="var(--bg-card)" strokeWidth="10" />
+                          <circle
+                            cx="50"
+                            cy="50"
+                            r="42"
+                            fill="none"
+                            stroke={ringColor}
+                            strokeWidth="10"
+                            strokeLinecap="round"
+                            strokeDasharray={circumference}
+                            strokeDashoffset={dashOffset}
+                            transform="rotate(-90 50 50)"
+                          />
+                          <text x="50" y="54" textAnchor="middle" fill="var(--text-primary)" fontSize="20" fontWeight="700">
+                            {activeReport.score}%
+                          </text>
+                        </svg>
+                        <div>
+                          <div style={{ fontWeight: 600, fontSize: '1.05rem' }}>Overall Score</div>
+                          <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+                            {activeReport.summary.passes} passed · {activeReport.summary.violations} failed
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="stats-bars" style={{ justifyContent: 'center' }}>
+                        {(['critical', 'serious', 'moderate', 'minor']).map((level) => {
+                          const count = sevCounts[level];
+                          const pct = Math.round((count / maxSev) * 100);
+                          return (
+                            <div key={level} className="stat-row">
+                              <div className="stat-label-row">
+                                <span className="stat-name">{level}</span>
+                                <span className="stat-count">{count}</span>
+                              </div>
+                              <div className="stat-track">
+                                <div
+                                  className={`stat-fill ${level}`}
+                                  style={{ width: `${count === 0 ? 0 : Math.max(8, pct)}%` }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
-                    <div className="report-actions">
-                      <button
-                        type="button"
-                        className="sample-chip"
-                        onClick={() => openScanReport(scan)}
-                      >
-                        View
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-secondary"
-                        onClick={() => downloadJsonReport(scan)}
-                      >
-                        <Download size={14} />
-                        <span>JSON</span>
-                      </button>
+
+                    <div className="table-wrapper">
+                      <table className="results-table">
+                        <thead>
+                          <tr>
+                            <th>Issue</th>
+                            <th>Severity</th>
+                            <th>Elements</th>
+                            <th>WCAG Reference</th>
+                            <th>Recommendation</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {activeReport.violations.length === 0 ? (
+                            <tr>
+                              <td colSpan={5} style={{ textAlign: 'center', color: 'var(--success)' }}>
+                                No violations detected in this scan.
+                              </td>
+                            </tr>
+                          ) : (
+                            activeReport.violations.map((v) => {
+                              const fix = getCodeFixSuggestion(v);
+                              return (
+                                <tr key={v.id}>
+                                  <td>
+                                    <strong>{v.help}</strong>
+                                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{v.id}</div>
+                                  </td>
+                                  <td>
+                                    <span className={`badge ${v.impact || 'minor'}`}>{v.impact || 'minor'}</span>
+                                  </td>
+                                  <td>{v.nodes}</td>
+                                  <td>
+                                    <a href={v.helpUrl} target="_blank" rel="noreferrer" className="violation-link">
+                                      <span>Docs</span>
+                                      <ExternalLink size={13} />
+                                    </a>
+                                  </td>
+                                  <td>
+                                    <code style={{ fontSize: '0.78rem', color: 'var(--accent)' }}>{fix.label}</code>
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
+                  </>
+                )}
+              </section>
+            </div>
+          );
+        })()}
 
         {activeTab === 'settings' && (
           <section className="panel" aria-label="Settings">
