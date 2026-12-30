@@ -84,6 +84,33 @@ const INITIAL_SCANS = [
   }
 ];
 
+const WCAG_PRINCIPLES = [
+  {
+    id: 'perceivable',
+    title: '1. Perceivable',
+    criteria: '1.1.1 Non-text Content · 1.4.3 Contrast (Minimum)',
+    description: 'Information and UI components must be presentable to users in ways they can perceive.'
+  },
+  {
+    id: 'operable',
+    title: '2. Operable',
+    criteria: '2.1.1 Keyboard · 2.4.3 Focus Order',
+    description: 'User interface components and navigation must be operable via keyboard and assistive tech.'
+  },
+  {
+    id: 'understandable',
+    title: '3. Understandable',
+    criteria: '3.3.2 Labels or Instructions · 3.1.1 Language of Page',
+    description: 'Information and the operation of the user interface must be clear and predictable.'
+  },
+  {
+    id: 'robust',
+    title: '4. Robust',
+    criteria: '4.1.2 Name, Role, Value · 4.1.1 Parsing',
+    description: 'Content must be robust enough to be interpreted reliably by assistive technologies.'
+  }
+];
+
 function computeScore(summary) {
   const total = summary.passes + summary.violations;
   return total > 0 ? Math.round((summary.passes / total) * 100) : 100;
@@ -754,6 +781,43 @@ export default function App() {
                     )}
                   </div>
                 )}
+
+                <div style={{ marginTop: '2rem' }}>
+                  <div className="filter-bar">
+                    <h2>WCAG 2.1 Principles Breakdown</h2>
+                  </div>
+                  <div className="features-grid">
+                    {WCAG_PRINCIPLES.map((principle) => {
+                      let count = 0;
+                      if (principle.id === 'perceivable') {
+                        count = (report.imageIssues?.length || 0) +
+                          report.violations.filter((v) => /contrast|image|alt|media/i.test(v.id)).length;
+                      } else if (principle.id === 'operable') {
+                        count = (report.keyboardIssues?.length || 0) +
+                          report.violations.filter((v) => /tabindex|focus|link|bypass|heading/i.test(v.id)).length;
+                      } else if (principle.id === 'understandable') {
+                        count = (report.formIssues?.length || 0) +
+                          report.violations.filter((v) => /label|lang|form/i.test(v.id)).length;
+                      } else {
+                        count = report.violations.filter((v) => /aria|role|landmark|region|html/i.test(v.id)).length;
+                      }
+                      return (
+                        <article key={principle.id} className="feature-card">
+                          <div className="violation-header">
+                            <h3>{principle.title}</h3>
+                            <span className={`score-pill ${count === 0 ? 'good' : 'warn'}`}>
+                              {count === 0 ? 'Passed' : `${count} issues`}
+                            </span>
+                          </div>
+                          <p style={{ fontSize: '0.8rem', color: 'var(--accent)', marginBottom: '0.4rem' }}>
+                            {principle.criteria}
+                          </p>
+                          <p>{principle.description}</p>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </div>
               </section>
             )}
           </div>
