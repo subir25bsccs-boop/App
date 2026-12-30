@@ -640,16 +640,21 @@ export default function App() {
                 <div className="filter-bar">
                   <h2>Violations ({filteredViolations.length})</h2>
                   <div className="filter-pills" role="group" aria-label="Filter by impact">
-                    {IMPACT_FILTERS.map((level) => (
-                      <button
-                        key={level}
-                        type="button"
-                        className={`filter-pill ${impactFilter === level ? 'active' : ''}`}
-                        onClick={() => setImpactFilter(level)}
-                      >
-                        {level.charAt(0).toUpperCase() + level.slice(1)}
-                      </button>
-                    ))}
+                    {IMPACT_FILTERS.map((level) => {
+                      const count = level === 'all'
+                        ? report.violations.length
+                        : report.violations.filter((v) => (v.impact || 'minor') === level).length;
+                      return (
+                        <button
+                          key={level}
+                          type="button"
+                          className={`filter-pill ${impactFilter === level ? 'active' : ''}`}
+                          onClick={() => setImpactFilter(level)}
+                        >
+                          {level.charAt(0).toUpperCase() + level.slice(1)} ({count})
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -659,29 +664,43 @@ export default function App() {
                   </div>
                 ) : (
                   <div className="violations-list">
-                    {filteredViolations.map((v) => (
-                      <article key={v.id} className="violation-card">
-                        <div className="violation-header">
-                          <h3 className="violation-title">{v.help}</h3>
-                          <span className={`badge ${v.impact || 'minor'}`}>
-                            {v.impact || 'minor'}
-                          </span>
-                        </div>
-                        <p className="violation-desc">{v.description}</p>
-                        <div className="violation-footer">
-                          <span>Affected elements: <strong>{v.nodes}</strong></span>
-                          <a
-                            href={v.helpUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="violation-link"
-                          >
-                            <span>Remediation guide</span>
-                            <ExternalLink size={14} />
-                          </a>
-                        </div>
-                      </article>
-                    ))}
+                    {filteredViolations.map((v) => {
+                      const isHighPriority = v.impact === 'critical' || v.impact === 'serious';
+                      return (
+                        <article
+                          key={v.id}
+                          className="violation-card"
+                          style={isHighPriority ? { borderLeft: '4px solid var(--danger)' } : undefined}
+                        >
+                          <div className="violation-header">
+                            <h3 className="violation-title">
+                              {isHighPriority && (
+                                <span style={{ color: 'var(--danger)', marginRight: '0.5rem', fontSize: '0.8rem', textTransform: 'uppercase' }}>
+                                  [Priority Fix]
+                                </span>
+                              )}
+                              {v.help}
+                            </h3>
+                            <span className={`badge ${v.impact || 'minor'}`}>
+                              {v.impact || 'minor'}
+                            </span>
+                          </div>
+                          <p className="violation-desc">{v.description}</p>
+                          <div className="violation-footer">
+                            <span>Affected elements: <strong>{v.nodes}</strong></span>
+                            <a
+                              href={v.helpUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="violation-link"
+                            >
+                              <span>Remediation guide</span>
+                              <ExternalLink size={14} />
+                            </a>
+                          </div>
+                        </article>
+                      );
+                    })}
                   </div>
                 )}
 
