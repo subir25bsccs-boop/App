@@ -8,6 +8,7 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const FETCH_TIMEOUT_MS = 15000;
 
 app.use(cors({ origin: process.env.CORS_ORIGIN || '*' }));
 app.use(express.json());
@@ -25,16 +26,37 @@ app.post('/api/audit', async (req, res) => {
   let parsedUrl;
   try {
     parsedUrl = new URL(url.startsWith('http') ? url : `https://${url}`);
+    if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
+      return res.status(400).json({ error: 'Only http:// and https:// URLs are supported.' });
+    }
   } catch {
     return res.status(400).json({ error: 'Invalid URL format.' });
   }
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+
   try {
     const response = await fetch(parsedUrl.toString(), {
-      headers: { 'User-Agent': 'AccessAudit/1.0' }
+      headers: {
+        'User-Agent': 'AccessAudit/1.0 (+https://accessaudit.local)',
+        Accept: 'text/html,application/xhtml+xml'
+      },
+      signal: controller.signal
     });
+    clearTimeout(timeoutId);
+
     if (!response.ok) {
-      return res.status(502).json({ error: `Failed to fetch URL (HTTP ${response.status}).` });
+      return res.status(502).json({
+        error: `Target website returned HTTP ${response.status} (${response.statusText || 'Error'}).`
+      });
+    }
+
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.includes('text/html') && !contentType.includes('application/xhtml+xml')) {
+      return res.status(422).json({
+        error: `Unsupported content type "${contentType || 'unknown'}". Only HTML webpages can be audited.`
+      });
     }
 
     const html = await response.text();
@@ -58,10 +80,22 @@ app.post('/api/audit', async (req, res) => {
         description: v.description,
         help: v.help,
         helpUrl: v.helpUrl,
-        nodes: v.nodes.length
+        nodes: v.nodes.length,
+        targets: v.nodes.slice(0, 3).map((n) => n.target.join(' '))
       }))
     });
   } catch (err) {
+    clearTimeout(timeoutId);
+    if (err.name === 'AbortError') {
+      return res.status(504).json({ error: 'Request timed out while fetching the target website.' });
+    }
+    const code = err.cause?.code || err.code;
+    if (code === 'ENOTFOUND') {
+      return res.status(502).json({ error: `Could not resolve hostname "${parsedUrl.hostname}".` });
+    }
+    if (code === 'ECONNREFUSED') {
+      return res.status(502).json({ error: `Connection refused by "${parsedUrl.hostname}".` });
+    }
     res.status(500).json({ error: err.message || 'Failed to run accessibility audit.' });
   }
 });

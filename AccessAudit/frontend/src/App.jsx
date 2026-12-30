@@ -201,7 +201,11 @@ export default function App() {
       }
       navigate('scanner');
     } catch (err) {
-      setError(err.message);
+      if (err instanceof TypeError && err.message === 'Failed to fetch') {
+        setError('Unable to reach the AccessAudit backend server. Please ensure it is running.');
+      } else {
+        setError(err.message || 'An unexpected error occurred during the scan.');
+      }
     } finally {
       setLoading(false);
     }
@@ -478,6 +482,16 @@ export default function App() {
               <div id="url-error" className="error-box" role="alert">
                 <AlertTriangle size={20} />
                 <span>{error}</span>
+              </div>
+            )}
+
+            {loading && (
+              <div className="panel" style={{ textAlign: 'center', padding: '2.5rem 1.5rem' }} aria-live="polite">
+                <Loader2 size={32} className="spin" style={{ color: 'var(--accent)', marginBottom: '0.75rem' }} />
+                <h2 style={{ fontSize: '1.1rem', marginBottom: '0.35rem' }}>Scanning Webpage...</h2>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                  Fetching HTML content and running axe-core accessibility checks.
+                </p>
               </div>
             )}
 
