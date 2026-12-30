@@ -854,3 +854,11 @@ body {
   accent-color: var(--accent-strong);
   cursor: pointer;
 }
+
+.audit-form input.input-error {
+  border-color: var(--danger);
+}
+
+.audit-form input.input-error:focus {
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2);
+}

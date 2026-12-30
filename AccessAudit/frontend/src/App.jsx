@@ -87,6 +87,26 @@ function computeScore(summary) {
   return total > 0 ? Math.round((summary.passes / total) * 100) : 100;
 }
 
+function validateUrl(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { valid: false, error: 'Please enter a website URL to scan.' };
+  }
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
+      return { valid: false, error: 'URL must use http:// or https://.' };
+    }
+    if (!parsed.hostname || (!parsed.hostname.includes('.') && parsed.hostname !== 'localhost')) {
+      return { valid: false, error: 'Please enter a valid website URL (e.g., https://example.com).' };
+    }
+    return { valid: true, url: parsed.toString() };
+  } catch {
+    return { valid: false, error: 'Please enter a valid website URL (e.g., https://example.com).' };
+  }
+}
+
 export default function App() {
   const [activeTab, setActiveTab] = useState(getRouteFromHash);
   const [url, setUrl] = useState('');
@@ -144,9 +164,14 @@ export default function App() {
   }
 
   async function runAudit(targetUrl) {
-    const cleanUrl = (targetUrl ?? url).trim();
-    if (!cleanUrl) return;
+    const rawInput = targetUrl ?? url;
+    const validation = validateUrl(rawInput);
+    if (!validation.valid) {
+      setError(validation.error);
+      return;
+    }
 
+    const cleanUrl = validation.url;
     setUrl(cleanUrl);
     setLoading(true);
     setError('');
@@ -411,18 +436,24 @@ export default function App() {
                     type="text"
                     placeholder="Enter a website URL (e.g., https://example.com)"
                     value={url}
-                    onChange={(e) => setUrl(e.target.value)}
+                    onChange={(e) => {
+                      setUrl(e.target.value);
+                      if (error) setError('');
+                    }}
                     aria-label="Website URL"
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={error ? 'url-error' : undefined}
+                    className={error ? 'input-error' : ''}
                   />
                 </div>
-                <button type="submit" className="btn-primary" disabled={loading || !url.trim()}>
+                <button type="submit" className="btn-primary" disabled={loading}>
                   {loading ? (
                     <>
                       <Loader2 size={18} className="spin" />
-                      <span>Auditing...</span>
+                      <span>Scanning...</span>
                     </>
                   ) : (
-                    <span>Run Audit</span>
+                    <span>Scan Website</span>
                   )}
                 </button>
               </form>
@@ -444,7 +475,7 @@ export default function App() {
             </section>
 
             {error && (
-              <div className="error-box" role="alert">
+              <div id="url-error" className="error-box" role="alert">
                 <AlertTriangle size={20} />
                 <span>{error}</span>
               </div>
