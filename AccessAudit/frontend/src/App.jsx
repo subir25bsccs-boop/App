@@ -17,12 +17,14 @@ import {
   Clock,
   ArrowRight,
   Trash2,
-  Download
+  Download,
+  Palette,
+  ArrowLeftRight
 } from 'lucide-react';
 
 const SAMPLE_URLS = ['https://example.com', 'https://wikipedia.org', 'https://github.com'];
 const IMPACT_FILTERS = ['all', 'critical', 'serious', 'moderate', 'minor'];
-const VALID_ROUTES = ['dashboard', 'scanner', 'history', 'reports', 'settings'];
+const VALID_ROUTES = ['dashboard', 'scanner', 'contrast', 'history', 'reports', 'settings'];
 
 function getRouteFromHash() {
   const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
@@ -87,6 +89,60 @@ function computeScore(summary) {
   return total > 0 ? Math.round((summary.passes / total) * 100) : 100;
 }
 
+function hexToRgb(hex) {
+  const clean = hex.replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+  return {
+    r: parseInt(clean.slice(0, 2), 16),
+    g: parseInt(clean.slice(2, 4), 16),
+    b: parseInt(clean.slice(4, 6), 16)
+  };
+}
+
+function relativeLuminance({ r, g, b }) {
+  const [rs, gs, bs] = [r, g, b].map((c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * rs + 0.7152 * gs + 0.0722 * bs;
+}
+
+function getContrastRatio(fgHex, bgHex) {
+  const fg = hexToRgb(fgHex);
+  const bg = hexToRgb(bgHex);
+  if (!fg || !bg) return null;
+  const l1 = relativeLuminance(fg);
+  const l2 = relativeLuminance(bg);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function suggestAccessibleForeground(fgHex, bgHex, targetRatio = 4.5) {
+  const fg = hexToRgb(fgHex);
+  const bg = hexToRgb(bgHex);
+  if (!fg || !bg) return null;
+  const bgLum = relativeLuminance(bg);
+  const lighten = bgLum < 0.5;
+
+  for (let step = 1; step <= 20; step++) {
+    const factor = step / 20;
+    const candidate = {
+      r: Math.round(lighten ? fg.r + (255 - fg.r) * factor : fg.r * (1 - factor)),
+      g: Math.round(lighten ? fg.g + (255 - fg.g) * factor : fg.g * (1 - factor)),
+      b: Math.round(lighten ? fg.b + (255 - fg.b) * factor : fg.b * (1 - factor))
+    };
+    const candHex = `#${[candidate.r, candidate.g, candidate.b]
+      .map((v) => v.toString(16).padStart(2, '0'))
+      .join('')}`;
+    const ratio = getContrastRatio(candHex, bgHex);
+    if (ratio && ratio >= targetRatio) {
+      return { hex: candHex, ratio };
+    }
+  }
+  return { hex: lighten ? '#ffffff' : '#000000', ratio: getContrastRatio(lighten ? '#ffffff' : '#000000', bgHex) };
+}
+
 function validateUrl(raw) {
   const trimmed = raw.trim();
   if (!trimmed) {
@@ -114,6 +170,8 @@ export default function App() {
   const [error, setError] = useState('');
   const [report, setReport] = useState(null);
   const [impactFilter, setImpactFilter] = useState('all');
+  const [fgColor, setFgColor] = useState('#f8fafc');
+  const [bgColor, setBgColor] = useState('#0f172a');
 
   const [recentScans, setRecentScans] = useState(() => {
     try {
@@ -260,6 +318,7 @@ export default function App() {
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'scanner', label: 'Scanner', icon: ScanSearch },
+    { id: 'contrast', label: 'Contrast', icon: Palette },
     { id: 'history', label: 'History', icon: History },
     { id: 'reports', label: 'Reports', icon: FileBarChart2 },
     { id: 'settings', label: 'Settings', icon: Settings }
@@ -631,6 +690,120 @@ export default function App() {
             )}
           </div>
         )}
+
+        {activeTab === 'contrast' && (() => {
+          const ratio = getContrastRatio(fgColor, bgColor);
+          const formattedRatio = ratio ? ratio.toFixed(2) : '—';
+          const passAA = ratio ? ratio >= 4.5 : false;
+          const passAAA = ratio ? ratio >= 7.0 : false;
+          const passLargeAA = ratio ? ratio >= 3.0 : false;
+          const suggestion = ratio && !passAA ? suggestAccessibleForeground(fgColor, bgColor, 4.5) : null;
+
+          return (
+            <section className="panel" aria-label="WCAG Colour Contrast Checker">
+              <div className="panel-header">
+                <h2>WCAG Colour Contrast Checker</h2>
+                <span className="panel-subtitle">Real-time AA / AAA ratio</span>
+              </div>
+
+              <div className="contrast-controls">
+                <div className="color-field">
+                  <label htmlFor="fg-color">Foreground Color</label>
+                  <div className="color-input-group">
+                    <input
+                      id="fg-color"
+                      type="color"
+                      value={/^#[0-9a-fA-F]{6}$/.test(fgColor) ? fgColor : '#000000'}
+                      onChange={(e) => setFgColor(e.target.value)}
+                    />
+                    <input
+                      type="text"
+                      value={fgColor}
+                      onChange={(e) => setFgColor(e.target.value)}
+                      aria-label="Foreground Hex"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    setFgColor(bgColor);
+                    setBgColor(fgColor);
+                  }}
+                  title="Swap colors"
+                >
+                  <ArrowLeftRight size={16} />
+                  <span>Swap</span>
+                </button>
+
+                <div className="color-field">
+                  <label htmlFor="bg-color">Background Color</label>
+                  <div className="color-input-group">
+                    <input
+                      id="bg-color"
+                      type="color"
+                      value={/^#[0-9a-fA-F]{6}$/.test(bgColor) ? bgColor : '#ffffff'}
+                      onChange={(e) => setBgColor(e.target.value)}
+                    />
+                    <input
+                      type="text"
+                      value={bgColor}
+                      onChange={(e) => setBgColor(e.target.value)}
+                      aria-label="Background Hex"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div
+                className="contrast-preview"
+                style={{ backgroundColor: bgColor, color: fgColor }}
+              >
+                <div style={{ fontSize: '1.35rem', fontWeight: 700, marginBottom: '0.35rem' }}>
+                  Large Text Preview (18pt+ / 24px)
+                </div>
+                <p style={{ fontSize: '1rem' }}>
+                  Normal body text preview: The quick brown fox jumps over the lazy dog.
+                </p>
+              </div>
+
+              <div className="contrast-results">
+                <div className="contrast-ratio-box">
+                  <span className="label">Contrast Ratio</span>
+                  <strong className="ratio-value">{formattedRatio}:1</strong>
+                </div>
+                <div className={`wcag-badge ${passAA ? 'pass' : 'fail'}`}>
+                  Normal AA (4.5:1): {passAA ? 'PASS' : 'FAIL'}
+                </div>
+                <div className={`wcag-badge ${passAAA ? 'pass' : 'fail'}`}>
+                  Normal AAA (7.0:1): {passAAA ? 'PASS' : 'FAIL'}
+                </div>
+                <div className={`wcag-badge ${passLargeAA ? 'pass' : 'fail'}`}>
+                  Large AA (3.0:1): {passLargeAA ? 'PASS' : 'FAIL'}
+                </div>
+              </div>
+
+              {suggestion && (
+                <div className="suggestion-box">
+                  <div>
+                    <strong>Suggested Improvement:</strong> Change foreground to{' '}
+                    <code>{suggestion.hex}</code> for a{' '}
+                    <strong>{suggestion.ratio.toFixed(2)}:1</strong> contrast ratio (WCAG AA).
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => setFgColor(suggestion.hex)}
+                  >
+                    Apply {suggestion.hex}
+                  </button>
+                </div>
+              )}
+            </section>
+          );
+        })()}
 
         {activeTab === 'history' && (
           <section className="panel" aria-label="Scan History">
