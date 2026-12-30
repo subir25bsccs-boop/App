@@ -252,6 +252,7 @@ export default function App() {
   const [fgColor, setFgColor] = useState('#f8fafc');
   const [bgColor, setBgColor] = useState('#0f172a');
   const [historyQuery, setHistoryQuery] = useState('');
+  const [reportSeverityFilter, setReportSeverityFilter] = useState('all');
 
   const [recentScans, setRecentScans] = useState(() => {
     try {
@@ -1289,8 +1290,16 @@ export default function App() {
                         {(['critical', 'serious', 'moderate', 'minor']).map((level) => {
                           const count = sevCounts[level];
                           const pct = Math.round((count / maxSev) * 100);
+                          const isSelected = reportSeverityFilter === level;
                           return (
-                            <div key={level} className="stat-row">
+                            <button
+                              key={level}
+                              type="button"
+                              className={`stat-row interactive-bar ${isSelected ? 'selected' : ''}`}
+                              onClick={() => setReportSeverityFilter(isSelected ? 'all' : level)}
+                              title={`Click to ${isSelected ? 'clear' : 'filter'} ${level} issues`}
+                              style={{ background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', padding: '0.25rem 0.4rem', borderRadius: '0.375rem' }}
+                            >
                               <div className="stat-label-row">
                                 <span className="stat-name">{level}</span>
                                 <span className="stat-count">{count}</span>
@@ -1301,11 +1310,46 @@ export default function App() {
                                   style={{ width: `${count === 0 ? 0 : Math.max(8, pct)}%` }}
                                 />
                               </div>
-                            </div>
+                            </button>
                           );
                         })}
                       </div>
                     </div>
+
+                    {recentScans.length > 1 && (
+                      <div style={{ marginBottom: '1.75rem', padding: '1.1rem 1.25rem', background: 'var(--bg-card)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+                          <strong style={{ fontSize: '0.92rem' }}>Scan Score Comparison</strong>
+                          <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Click a bar to inspect</span>
+                        </div>
+                        <div className="score-chart-grid" role="group" aria-label="Scan score comparison chart">
+                          {recentScans.slice(0, 6).map((s) => {
+                            const active = s.id === activeReport.id;
+                            return (
+                              <button
+                                key={s.id}
+                                type="button"
+                                className={`score-bar-col ${active ? 'active' : ''}`}
+                                onClick={() => {
+                                  setReport(s);
+                                  setReportSeverityFilter('all');
+                                }}
+                                title={`${s.url}: ${s.score}%`}
+                              >
+                                <span className="score-bar-val">{s.score}%</span>
+                                <div className="score-bar-track">
+                                  <div
+                                    className={`score-bar-fill ${s.score >= 90 ? 'good' : s.score >= 70 ? 'warn' : 'bad'}`}
+                                    style={{ height: `${Math.max(10, s.score)}%` }}
+                                  />
+                                </div>
+                                <span className="score-bar-label">{s.url.replace(/^https?:\/\//, '').slice(0, 14)}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
 
                     <div className="table-wrapper">
                       <table className="results-table">
@@ -1319,14 +1363,20 @@ export default function App() {
                           </tr>
                         </thead>
                         <tbody>
-                          {activeReport.violations.length === 0 ? (
-                            <tr>
-                              <td colSpan={5} style={{ textAlign: 'center', color: 'var(--success)' }}>
-                                No violations detected in this scan.
-                              </td>
-                            </tr>
-                          ) : (
-                            activeReport.violations.map((v) => {
+                          {(() => {
+                            const rows = activeReport.violations.filter(
+                              (v) => reportSeverityFilter === 'all' || (v.impact || 'minor') === reportSeverityFilter
+                            );
+                            if (rows.length === 0) {
+                              return (
+                                <tr>
+                                  <td colSpan={5} style={{ textAlign: 'center', color: 'var(--success)' }}>
+                                    No violations detected for this filter.
+                                  </td>
+                                </tr>
+                              );
+                            }
+                            return rows.map((v) => {
                               const fix = getCodeFixSuggestion(v);
                               return (
                                 <tr key={v.id}>
@@ -1349,8 +1399,8 @@ export default function App() {
                                   </td>
                                 </tr>
                               );
-                            })
-                          )}
+                            });
+                          })()}
                         </tbody>
                       </table>
                     </div>
